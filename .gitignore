@@ -4,7 +4,12 @@
 *.exe
 *.out
 packet_sim
+test_runner
 build/
+
+# Generated simulation outputs
+data/simulation_log.csv
+data/test_export.csv
 
 # IDE / Editor files
 .vscode/
