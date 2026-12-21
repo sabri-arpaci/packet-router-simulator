@@ -4,6 +4,8 @@ Veri Yapıları ve Algoritmalar dersi final projesi (C11).
 
 📝 Projeyi anlatan Medium yazısı: [Bir Ağ Paketinin Yolculuğu: C ile Router ve Firewall Simülatörü](https://medium.com/p/5d662187f7c9)
 
+🔗 Paketin yolculuğunu canlı izleyin: [sabri-arpaci.github.io/packet-router-simulator/gorsel](https://sabri-arpaci.github.io/packet-router-simulator/gorsel/)
+
 ## Proje Amacı
 Bir ağ topolojisi üzerinde gelen veri paketlerinin güvenlik duvarından (Firewall) geçirilmesini, QoS önceliklerine göre kuyruklanmasını, hedef alt ağın bulunmasını, en düşük gecikmeli ve en az atlamalı rotanın hesaplanmasını ve trafik loglarının analiz edilmesini simüle eder.
 
@@ -58,6 +60,8 @@ mingw32-make test
 ```
 
 ## Görselleştirme
+🔗 **Canlı görsel:** https://sabri-arpaci.github.io/packet-router-simulator/gorsel/
+
 Simülatör, her adımı `gorsel/trace.js` dosyasına kaydedebilir. `gorsel/index.html` bu kaydı okuyup canlı olarak çizer:
 
 - **Toplu simülasyon:** Paketlerin Min-Heap ve FIFO kuyruğuna alınması, AVL ağacında firewall araması, Trie'de bit bit en uzun önek eşleşmesi, Dijkstra'nın router'ları kesinleştirme sırası ve paketin harita üzerinde hedefe gidişi.
