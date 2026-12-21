@@ -4,7 +4,7 @@ TARGET = packet_sim.exe
 TEST_TARGET = test_runner.exe
 
 CORE_SRCS = src/common.c src/avl.c src/stack.c src/trie.c src/queue.c \
-            src/heap.c src/graph.c src/sort_search.c src/csv_io.c src/simulator.c
+            src/heap.c src/graph.c src/sort_search.c src/csv_io.c src/simulator.c src/trace.c
 APP_SRCS = $(CORE_SRCS) src/main.c
 TEST_SRCS = $(CORE_SRCS) tests/test_all.c
 
@@ -15,6 +15,9 @@ $(TARGET): $(APP_SRCS)
 
 run: $(TARGET)
 	./$(TARGET)
+
+trace: $(TARGET)
+	./$(TARGET) --trace
 
 test: $(TEST_SRCS)
 	$(CC) $(CFLAGS) $(TEST_SRCS) -o $(TEST_TARGET)

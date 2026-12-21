@@ -20,10 +20,12 @@ packet-router-simulator/
 │   ├── graph.h        # Adjacency List graf, Dijkstra & BFS
 │   ├── sort_search.h  # QuickSort, MergeSort & Binary Search
 │   ├── csv_io.h       # CSV veri yukleme ve log export
-│   └── simulator.h    # Ana simulasyon motoru ve benchmark
+│   ├── simulator.h    # Ana simulasyon motoru ve benchmark
+│   └── trace.h        # Gorsellestirme icin adim adim simulasyon kaydi
 ├── src/               # Modul implementasyonlari ve CLI (main.c)
 ├── data/              # routers.csv, links.csv, routes.csv, firewall.csv, packets.csv
 ├── tests/             # Birim ve entegrasyon testleri (test_all.c)
+├── gorsel/            # Canli gorsellestirme: index.html + trace.js (C ciktisi)
 └── Makefile
 ```
 
@@ -54,6 +56,26 @@ mingw32-make
 # Tum birim ve entegrasyon testlerini calistir (8 test grubu)
 mingw32-make test
 ```
+
+## Görselleştirme
+Simülatör, her adımı `gorsel/trace.js` dosyasına kaydedebilir. `gorsel/index.html` bu kaydı okuyup canlı olarak çizer:
+
+- **Toplu simülasyon:** Paketlerin Min-Heap ve FIFO kuyruğuna alınması, AVL ağacında firewall araması, Trie'de bit bit en uzun önek eşleşmesi, Dijkstra'nın router'ları kesinleştirme sırası ve paketin harita üzerinde hedefe gidişi.
+- **Bağlantı kopması:** R6–R7 hattı koptuğunda Dijkstra'nın yeni yolu (17 ms → 21 ms).
+- **Kural ekle ve geri al:** AVL ağacına kural ekleme ve Stack ile geri alma.
+- **Performans:** 10.000 paketlik ölçümlerin çubuk grafiği.
+
+Tüm hesaplar C programında yapılır; sayfa yalnızca kaydı oynatır.
+
+```bash
+# Kaydi uret (ya da ana menude 10. secenek)
+./packet_sim.exe --trace
+
+# Sayfayi yerel sunucuyla ac: http://127.0.0.1:8000
+python -m http.server 8000 --bind 127.0.0.1 --directory gorsel
+```
+
+`gorsel/index.html` dosyasına çift tıklayarak da açılabilir. Klavye: `Boşluk` oynat/duraklat, `←` `→` adım.
 
 ## Ekip
 - **Sabri Yiğit Arpacı** (`@sabri-arpaci`)

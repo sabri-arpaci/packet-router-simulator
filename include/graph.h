@@ -30,6 +30,8 @@ typedef struct {
     int hop_count;
     int path[MAX_ROUTERS];
     int path_len;
+    int visit_order[MAX_ROUTERS]; /* Dijkstra: kesinlesme sirasi, BFS: kuyruktan cikis sirasi */
+    int visit_count;
 } RouteResult;
 
 void graph_init(Graph *g);

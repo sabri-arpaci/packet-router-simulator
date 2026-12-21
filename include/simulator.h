@@ -20,6 +20,18 @@ typedef struct {
     int log_capacity;
 } SimContext;
 
+typedef struct {
+    int n_packets;
+    double avl_ms;
+    double trie_ms;
+    double quicksort_ms;
+    double mergesort_ms;
+    double binsearch_ms;
+    int fw_hits;
+    int trie_hits;
+    int bs_hits;
+} BenchResult;
+
 void sim_init(SimContext *ctx);
 int sim_load_all(SimContext *ctx, const char *data_dir);
 void sim_free(SimContext *ctx);
@@ -33,6 +45,11 @@ void sim_process_single_packet(SimContext *ctx, const Packet *pkt, PacketLog *ou
 int sim_run_queued(SimContext *ctx, int verbose);
 void sim_clear_logs(SimContext *ctx);
 
+/**
+ * Benchmark olcumlerini yapar ve sonucu out'a yazar (ekrana basmaz).
+ * Basariliysa 1, bellek hatasinda 0 doner.
+ */
+int sim_measure_benchmark(const SimContext *ctx, int n_packets, BenchResult *out);
 void sim_run_benchmark(const SimContext *ctx, int n_packets);
 void sim_print_complexity_table(void);
 

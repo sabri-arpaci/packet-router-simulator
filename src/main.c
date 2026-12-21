@@ -1,6 +1,7 @@
 #include "csv_io.h"
 #include "simulator.h"
 #include "sort_search.h"
+#include "trace.h"
 
 static void read_line(const char *prompt, char *buf, size_t size) {
     if (prompt) {
@@ -280,7 +281,17 @@ static void handle_sort_search_menu(SimContext *ctx) {
     }
 }
 
-int main(void) {
+#define TRACE_DEFAULT_PATH "gorsel/trace.js"
+
+static void handle_trace_export(SimContext *ctx, const char *out_path) {
+    if (trace_export(ctx, "data/packets.csv", out_path)) {
+        printf("Gorsel kaydi %s dosyasina yazildi. gorsel/index.html dosyasini tarayicida acin.\n", out_path);
+    } else {
+        printf("Gorsel kaydi yazilamadi (%s). gorsel/ klasoru var mi?\n", out_path);
+    }
+}
+
+int main(int argc, char **argv) {
     init_console_utf8();
 
     SimContext ctx;
@@ -290,6 +301,19 @@ int main(void) {
         fprintf(stderr, "Hata: data/ klasorundeki CSV dosyalari yuklenemedi.\n");
         sim_free(&ctx);
         return 1;
+    }
+
+    /* Komut satiri: packet_sim.exe --trace [cikti_yolu] -> gorsel kaydini uretip cikar. */
+    if (argc > 1 && strcmp(argv[1], "--trace") == 0) {
+        const char *out_path = (argc > 2) ? argv[2] : TRACE_DEFAULT_PATH;
+        int ok = trace_export(&ctx, "data/packets.csv", out_path);
+        if (ok) {
+            printf("Gorsel kaydi yazildi: %s\n", out_path);
+        } else {
+            fprintf(stderr, "Hata: gorsel kaydi yazilamadi: %s\n", out_path);
+        }
+        sim_free(&ctx);
+        return ok ? 0 : 1;
     }
 
     printf("============================================================\n");
@@ -310,6 +334,7 @@ int main(void) {
         printf("  7. Trafik Loglarini Sirala & Ara (QuickSort/MergeSort/BinSearch)\n");
         printf("  8. Zaman / Uzay Karmasikligi Tablosu\n");
         printf("  9. 10.000 Paket Performans Benchmark\n");
+        printf(" 10. Gorsel Icin Simulasyon Kaydi Uret (gorsel/trace.js)\n");
         printf("  0. Cikis\n");
 
         int choice = read_int("Seciminiz: ", -1);
@@ -340,6 +365,9 @@ int main(void) {
                 break;
             case 9:
                 sim_run_benchmark(&ctx, 10000);
+                break;
+            case 10:
+                handle_trace_export(&ctx, TRACE_DEFAULT_PATH);
                 break;
             case 0:
                 sim_free(&ctx);

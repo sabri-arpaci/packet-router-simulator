@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#EDF1F4">
+<title>Bir Paketin Yolculuğu | Packet Router Simülatörü</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #EDF1F4;
+  --panel: #FFFFFF;
+  --ink: #12202F;
+  --muted: #4D5E6E;
+  --line: #D3DBE2;
+  --link: #9DACBA;
+  --dijkstra: #0B7A55;
+  --dijkstra-soft: #DDF2E9;
+  --bfs: #C25E0C;
+  --packet: #1A5BC9;
+  --packet-soft: #E3ECFB;
+  --drop: #BE2A2F;
+  --drop-soft: #FBE5E5;
+  --radius: 12px;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+::selection { background: var(--packet); color: #fff; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--packet); outline-offset: 2px; border-radius: 6px; }
+
+/* Header */
+header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 24px 12px;
+}
+.titles { min-width: 0; margin-right: auto; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; font-weight: 700; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.sub code { font-family: var(--mono); font-size: 12.5px; }
+[role="tablist"] {
+  display: flex;
+  gap: 4px;
+  background: #DDE4EA;
+  padding: 4px;
+  border-radius: 10px;
+}
+[role="tab"] {
+  border: 0;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: 7px;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--muted);
+  transition: background-color .15s ease-out, color .15s ease-out;
+}
+[role="tab"]:hover { color: var(--ink); }
+[role="tab"][aria-selected="true"] { background: var(--panel); color: var(--ink); font-weight: 600; }
+
+/* Layout */
+main { flex: 1; min-height: 0; padding: 0 24px; display: flex; }
+.view { flex: 1; min-height: 0; min-width: 0; display: none; gap: 16px; }
+.view.on { display: grid; }
+#view-sim { grid-template-columns: minmax(0, 1fr) 500px; }
+#view-undo { grid-template-columns: minmax(0, 1fr) 300px; }
+#view-bench { grid-template-columns: minmax(0, 1fr); }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.panel h2 {
+  font-size: 15px;
+  margin: 0;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.panel h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+
+.map-panel { position: relative; display: flex; flex-direction: column; overflow: hidden; }
+#map { flex: 1; width: 100%; min-height: 0; display: block; }
+.legend {
+  position: absolute; top: 12px; left: 16px;
+  display: flex; gap: 16px; font-size: 13px; color: var(--muted);
+  flex-wrap: wrap;
+}
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 26px; height: 0; border-top: 4px solid; }
+.legend .lg-d { border-color: var(--dijkstra); }
+.legend .lg-b { border-top-style: dashed; border-color: var(--bfs); border-top-width: 3px; }
+.legend .lg-c { border-top-style: dotted; border-color: var(--drop); border-top-width: 3px; }
+.narr {
+  margin: 0 16px 16px;
+  padding: 12px 16px;
+  background: #F4F7F9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 16.5px;
+  min-height: 74px;
+  text-wrap: pretty;
+}
+.narr b { font-weight: 600; }
+.narr .stage {
+  display: inline-block; font-size: 12.5px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px; margin-right: 8px;
+  background: var(--packet-soft); color: var(--packet); vertical-align: 2px;
+}
+.ip { font-family: var(--mono); font-size: .93em; }
+
+.side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding-bottom: 2px; }
+.side .panel { padding: 10px 14px; }
+.side svg { width: 100%; display: block; max-height: 23vh; }
+.hint { color: var(--muted); font-size: 13.5px; margin: 8px 0 0; }
+.checks { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13.5px; }
+.checks li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-top: 1px solid #EEF1F4; }
+.checks li:first-child { border-top: 0; }
+.checks .res { font-weight: 600; white-space: nowrap; }
+.res.allow { color: var(--dijkstra); }
+.res.drop { color: var(--drop); }
+.res.miss { color: var(--muted); font-weight: 500; }
+
+.bits { display: flex; gap: 6px; margin-top: 10px; }
+.octet { flex: 1; min-width: 0; }
+.octet .cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.cell {
+  height: 26px; border-radius: 3px; background: #EEF2F5; color: #8696A5;
+  font-family: var(--mono); font-size: 12px; display: grid; place-items: center;
+}
+.cell.lit { background: var(--packet); color: #fff; }
+.cell.dead { background: #F6F8FA; color: #C3CDD6; }
+.cell.mark { box-shadow: inset 0 -3px 0 var(--dijkstra); }
+.octet .dec { text-align: center; font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.cands { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.cands li { padding: 2px 0; }
+.cands .best { color: var(--dijkstra); font-weight: 600; }
+
+.qrow { margin-top: 6px; }
+.qrow .ql { font-size: 13px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.qbox { display: flex; flex-wrap: wrap; gap: 3px; min-height: 24px; }
+.q {
+  font-family: var(--mono); font-size: 12px; padding: 2px 6px; border-radius: 6px;
+  background: #EEF2F5; border: 1px solid transparent; white-space: nowrap;
+}
+.q.h { background: var(--packet-soft); color: #13469F; }
+.q.new { border-color: var(--packet); }
+.q.empty { background: transparent; color: var(--muted); font-family: var(--sans); padding-left: 0; }
+.current {
+  margin-top: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+  font-size: 13.5px; display: flex; gap: 10px; align-items: center;
+}
+.current .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--packet); flex: none; }
+
+.cmp { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+.cmp th, .cmp td { text-align: left; padding: 7px 6px; border-top: 1px solid #EEF1F4; vertical-align: top; }
+.cmp th { font-weight: 600; color: var(--muted); font-size: 13px; }
+.cmp td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmp tr.hl td { background: var(--dijkstra-soft); }
+
+/* Undo view */
+.undo-main { display: flex; flex-direction: column; overflow: hidden; }
+.undo-main .head { padding: 14px 16px 0; }
+#bigtree { flex: 1; min-height: 0; width: 100%; display: block; }
+.stackwrap { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.stack { display: flex; flex-direction: column-reverse; gap: 6px; min-height: 160px; justify-content: flex-start; border: 2px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; padding: 8px; }
+.sitem { background: var(--packet-soft); border: 1px solid #B9CDEF; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+.sitem b { font-family: var(--mono); font-size: 12.5px; }
+.stack .empty { color: var(--muted); font-size: 13.5px; text-align: center; margin: auto 0; }
+.rulecard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+
+/* Bench */
+.bench { padding: 20px 24px; overflow: auto; }
+.bars { margin-top: 18px; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 14px 16px; align-items: center; }
+.bars .bl { font-weight: 500; }
+.bars .bl small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+.bars .track { height: 30px; background: #EEF2F5; border-radius: 6px; overflow: hidden; }
+.bars .fill { height: 100%; background: var(--packet); border-radius: 6px; transform-origin: left; transition: transform .6s cubic-bezier(.16,1,.3,1); }
+.bars .fill.sort { background: #2F7F95; }
+.bars .bv { font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 14px; text-align: right; }
+.note { color: var(--muted); font-size: 13.5px; margin-top: 18px; max-width: 75ch; }
+
+/* Controls */
+footer.controls {
+  display: flex; align-items: center; gap: 12px; padding: 12px 24px 16px; flex-wrap: wrap;
+}
+.btn {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 9px;
+  height: 40px; min-width: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px;
+  cursor: pointer; font-weight: 500;
+  transition: background-color .15s ease-out, border-color .15s ease-out;
+}
+.btn:hover { border-color: #AEBBC7; }
+.btn:active { background: #EEF2F5; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); min-width: 124px; justify-content: center; }
+.btn.primary:hover { background: #22364B; }
+.btn svg { width: 18px; height: 18px; }
+.stepinfo { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; min-width: 92px; }
+select { height: 40px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); padding: 0 8px; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; justify-content: flex-end; }
+.chip {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 7px; height: 30px; min-width: 38px;
+  font-family: var(--mono); font-size: 12.5px; cursor: pointer; padding: 0 6px;
+  transition: background-color .15s ease-out, border-color .15s ease-out;
+}
+.chip.h { border-color: #9DB7E6; }
+.chip.ok { background: var(--dijkstra-soft); border-color: #8CCBB0; }
+.chip.drop { background: var(--drop-soft); border-color: #E3A3A5; }
+.chip.unk { background: #ECEFF2; color: var(--muted); }
+.chip.cur { background: var(--packet); color: #fff; border-color: var(--packet); }
+.keys { font-size: 12.5px; color: var(--muted); }
+.keys kbd { font-family: var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--panel); }
+
+.error { margin: auto; max-width: 60ch; padding: 24px; }
+.error h2 { margin-top: 0; }
+.error code { font-family: var(--mono); background: #fff; border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; }
+
+@media (max-height: 820px) {
+  header { padding: 8px 24px 8px; }
+  h1 { font-size: 19px; }
+  .sub { font-size: 12.5px; }
+  .narr { font-size: 15px; min-height: 60px; padding: 9px 14px; margin: 0 12px 12px; }
+  .side svg { max-height: 19vh; }
+  .side .panel { padding: 8px 12px; }
+  .bits { margin-top: 6px; }
+  .cell { height: 22px; }
+  .hint { margin-top: 4px; }
+  footer.controls { padding: 8px 24px 10px; }
+}
+@media (max-width: 1100px) {
+  header { flex-wrap: wrap; }
+  #view-sim, #view-undo { grid-template-columns: minmax(0, 1fr); }
+  .view.on { overflow: auto; }
+  .map-panel { min-height: 560px; }
+  .undo-main { min-height: 520px; }
+  #map { min-height: 380px; }
+  #bigtree { min-height: 300px; }
+  .chips { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="titles">
+    <h1>Bir paketin yolculuğu</h1>
+    <p class="sub" id="sub">Veriler C programının ürettiği kayıttan okunur (<code>gorsel/trace.js</code>). Bu sayfa hesap yapmaz, sadece çizer.</p>
+  </div>
+  <div role="tablist" aria-label="Senaryolar">
+    <button role="tab" id="tab-toplu" aria-controls="view-sim" aria-selected="true">Toplu simülasyon</button>
+    <button role="tab" id="tab-kopma" aria-controls="view-sim" aria-selected="false">Bağlantı kopması</button>
+    <button role="tab" id="tab-geri-al" aria-controls="view-undo" aria-selected="false">Kural ekle ve geri al</button>
+    <button role="tab" id="tab-performans" aria-controls="view-bench" aria-selected="false">Performans</button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="view" id="view-sim" role="tabpanel">
+    <div class="panel map-panel">
+      <div class="legend" aria-hidden="true">
+        <span><i class="lg-d"></i>Dijkstra (en düşük gecikme)</span>
+        <span><i class="lg-b"></i>BFS (en az hop)</span>
+        <span><i class="lg-c"></i>Kopuk bağlantı</span>
+      </div>
+      <svg id="map" viewBox="0 20 1000 560" role="img" aria-label="Ağ topolojisi haritası"></svg>
+      <div class="narr" id="narr" aria-live="polite"></div>
+    </div>
+    <aside class="side" id="side"></aside>
+  </section>
+
+  <section class="view" id="view-undo" role="tabpanel">
+    <div class="panel undo-main">
+      <div class="head"><h2 id="undo-title">Firewall AVL ağacı <small id="undo-meta"></small></h2></div>
+      <svg id="bigtree" role="img" aria-label="Firewall AVL ağacı"></svg>
+      <div class="narr" id="narr-undo" aria-live="polite"></div>
+    </div>
+    <div class="panel stackwrap">
+      <h2>Undo yığını (Stack)</h2>
+      <div class="stack" id="stack"></div>
+      <div class="rulecard" id="rulecard"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-bench" role="tabpanel">
+    <div class="panel bench" id="bench"></div>
+  </section>
+</main>
+
+<footer class="controls" id="controls">
+  <button class="btn" id="prev" aria-label="Önceki adım">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+  </button>
+  <button class="btn primary" id="play">
+    <svg id="play-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+    <span id="play-tx">Oynat</span>
+  </button>
+  <button class="btn" id="next" aria-label="Sonraki adım">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+  </button>
+  <span class="stepinfo" id="stepinfo"></span>
+  <label class="keys" for="speed">Hız</label>
+  <select id="speed">
+    <option value="0.5">0,5×</option>
+    <option value="1" selected>1×</option>
+    <option value="2">2×</option>
+    <option value="4">4×</option>
+  </select>
+  <span class="keys"><kbd>Boşluk</kbd> oynat · <kbd>←</kbd><kbd>→</kbd> adım</span>
+  <div class="chips" id="chips" aria-label="Paketler (işlenme sırası)"></div>
+</footer>
+
+<script src="trace.js"></script>
+<script>
+(function () {
+"use strict";
+
+const T = window.TRACE;
+const $ = (id) => document.getElementById(id);
+
+if (!T) {
+  $("main").innerHTML = '<div class="panel error"><h2>Simülasyon kaydı bulunamadı</h2>' +
+    '<p>Bu sayfa <code>gorsel/trace.js</code> dosyasını okur. Proje klasöründe şu komutu çalıştırıp sayfayı yenileyin:</p>' +
+    '<p><code>packet_sim.exe --trace</code></p><p>Ya da programın ana menüsünden <b>10</b> numaralı seçeneği kullanın.</p></div>';
+  $("controls").hidden = true;
+  return;
+}
+
+$("sub").innerHTML = 'Veriler C programının ürettiği kayıttan okunur (<code>gorsel/trace.js</code>, ' +
+  esc(T.generated) + '). Bu sayfa hesap yapmaz, sadece çizer.';
+
+/* ------------------------------------------------------------ yardımcılar */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+const nf = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
+const nf4 = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ms = (v) => nf.format(v) + " ms";
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+const pathTxt = (p) => p.map((r) => "R" + r).join(" → ");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ------------------------------------------------------------ harita yerleşimi
+   Konumlar sadece çizim içindir (Türkiye haritasına benzer yerleşim). */
+const POS = {
+  0: [150, 95], 1: [300, 70], 2: [560, 150], 3: [175, 235], 4: [80, 395],
+  5: [330, 500], 6: [360, 215], 7: [500, 360], 8: [720, 470], 9: [900, 400]
+};
+const LABEL = { 0: [-32, 6, "end"], 1: [34, 6, "start"], 2: [0, -34, "middle"], 3: [-32, 6, "end"], 6: [-30, 48, "middle"] };
+T.routers.forEach((r, i) => {
+  if (!POS[r.id]) {
+    const a = (i / T.routers.length) * Math.PI * 2;
+    POS[r.id] = [500 + 330 * Math.cos(a), 300 + 220 * Math.sin(a)];
+  }
+});
+const latency = {};
+T.links.forEach((l) => { latency[l.u + "-" + l.v] = l.lat; latency[l.v + "-" + l.u] = l.lat; });
+
+function polyPoints(path) { return path.map((r) => POS[r].join(",")).join(" "); }
+
+function pointOnPath(path, f) {
+  if (path.length === 1) return POS[path[0]];
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const l = latency[path[i] + "-" + path[i + 1]] || 1;
+    segs.push(l); total += l;
+  }
+  let d = clamp01(f) * total;
+  for (let i = 0; i < segs.length; i++) {
+    if (d <= segs[i] || i === segs.length - 1) {
+      const t = clamp01(d / segs[i]);
+      const a = POS[path[i]], b = POS[path[i + 1]];
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    d -= segs[i];
+  }
+  return POS[path[path.length - 1]];
+}
+
+/* st: { cut:[[u,v]], visit:[], visitN, bfs:[], bfsP, path:[], pathP, src, dst, dot:[x,y], mark:'drop'|'unknown', dim } */
+function drawMap(st) {
+  const cutSet = new Set((st.cut || []).map(([u, v]) => u + "-" + v));
+  const isCut = (l) => cutSet.has(l.u + "-" + l.v) || cutSet.has(l.v + "-" + l.u) || !l.active;
+  let s = "";
+  T.links.forEach((l) => {
+    const a = POS[l.u], b = POS[l.v];
+    const w = l.bw >= 10000 ? 5 : l.bw >= 5000 ? 3.5 : l.bw >= 2500 ? 2.6 : 2;
+    const cut = isCut(l);
+    s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${cut ? "var(--drop)" : "var(--link)"}" stroke-width="${cut ? 3 : w}" ${cut ? 'stroke-dasharray="2 7" stroke-linecap="round"' : ""}/>`;
+  });
+  if (st.bfs && st.bfs.length > 1) {
+    s += `<polyline points="${polyPoints(st.bfs)}" fill="none" stroke="var(--bfs)" stroke-width="4" stroke-dasharray="10 8" stroke-linejoin="round" pathLength="1000" style="opacity:${st.bfsP === undefined ? 1 : st.bfsP}"/>`;
+  }
+  if (st.path && st.path.length > 1) {
+    const p = st.pathP === undefined ? 1 : st.pathP;
+    s += `<polyline points="${polyPoints(st.path)}" fill="none" stroke="var(--dijkstra)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${1 - p}" opacity=".9"/>`;
+  }
+  T.links.forEach((l) => {
+    const a = POS[l.u], b = POS[l.v];
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    if (isCut(l)) {
+      s += `<g transform="translate(${mx},${my})"><circle r="13" fill="#fff" stroke="var(--drop)" stroke-width="2.5"/><path d="M-5-5L5 5M5-5L-5 5" stroke="var(--drop)" stroke-width="3" stroke-linecap="round"/></g>`;
+    } else {
+      s += `<text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="13" font-family="var(--mono)" fill="#5A6B7B" stroke="#fff" stroke-width="5" paint-order="stroke">${nf.format(l.lat)}</text>`;
+    }
+  });
+  const order = {};
+  (st.visit || []).slice(0, st.visitN === undefined ? (st.visit || []).length : st.visitN).forEach((r, i) => { order[r] = i + 1; });
+  T.routers.forEach((r) => {
+    const [x, y] = POS[r.id];
+    const vis = order[r.id] !== undefined;
+    const onPath = st.path && st.pathP >= 1 && st.path.includes(r.id);
+    const fill = onPath ? "var(--dijkstra-soft)" : vis ? "#EAF5F0" : "#fff";
+    let stroke = "var(--ink)", sw = 2;
+    if (r.id === st.src) { stroke = "var(--packet)"; sw = 4; }
+    if (r.id === st.dst) { stroke = "var(--dijkstra)"; sw = 4; }
+    if (r.id === st.dst) s += `<circle cx="${x}" cy="${y}" r="31" fill="none" stroke="var(--dijkstra)" stroke-width="2" stroke-dasharray="4 4"/>`;
+    s += `<circle cx="${x}" cy="${y}" r="23" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    s += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="600" font-family="var(--mono)" fill="var(--ink)">R${r.id}</text>`;
+    const lb = LABEL[r.id] || [0, 45, "middle"];
+    s += `<text x="${x + lb[0]}" y="${y + lb[1]}" text-anchor="${lb[2]}" font-size="14" fill="#33465A">${esc(r.name)}</text>`;
+    if (vis) {
+      s += `<g transform="translate(${x + 19},${y - 19})"><circle r="11" fill="var(--dijkstra)"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="var(--mono)">${order[r.id]}</text></g>`;
+    }
+  });
+  if (st.dot) {
+    const [x, y] = st.dot;
+    s += `<circle cx="${x}" cy="${y}" r="11" fill="var(--packet)" stroke="#fff" stroke-width="3"/>`;
+  }
+  if (st.mark && st.src !== undefined) {
+    const [x, y] = POS[st.src];
+    if (st.mark === "drop") {
+      s += `<g transform="translate(${x + 44},${y - 34})"><rect x="-38" y="-17" width="76" height="34" rx="8" fill="var(--drop)"/><text y="6" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">DROP</text></g>`;
+    } else {
+      s += `<g transform="translate(${x + 54},${y - 34})"><rect x="-50" y="-17" width="100" height="34" rx="8" fill="#5D6D7C"/><text y="6" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">Hedef yok</text></g>`;
+    }
+  }
+  if (st.overlay) s += st.overlay;
+  $("map").innerHTML = s;
+}
+
+/* ------------------------------------------------------------ AVL çizimi */
+function layoutTree(root) {
+  const nodes = [];
+  let i = 0, maxD = 0;
+  (function rec(n, d) {
+    if (!n) return;
+    rec(n.l, d + 1);
+    nodes.push({ n, x: i++, d });
+    if (d > maxD) maxD = d;
+    rec(n.r, d + 1);
+  })(root, 0);
+  const byKey = {};
+  nodes.forEach((o) => { byKey[o.n.k] = o; });
+  return { nodes, byKey, count: i, maxD };
+}
+
+function avlNodeLabel(n) {
+  const ip = n.ip === "*" ? "*" : n.ip;
+  return ip + " : " + (n.port < 0 ? "*" : n.port);
+}
+
+/* opts: { lit: Set(keys), cur: key, hit: key, hitAct, fresh: key, big: bool } */
+function drawAVL(svg, tree, opts) {
+  const L = layoutTree(tree);
+  const big = !!opts.big;
+  const cw = big ? 150 : 50, rh = big ? 96 : 58;
+  const W = Math.max(1, L.count) * cw, H = (L.maxD + 1) * rh + (big ? 30 : 20);
+  const xy = (o) => [o.x * cw + cw / 2, o.d * rh + (big ? 40 : 26)];
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let s = "";
+  L.nodes.forEach((o) => {
+    const [x, y] = xy(o);
+    [o.n.l, o.n.r].forEach((c) => {
+      if (!c) return;
+      const [cx, cy] = xy(L.byKey[c.k]);
+      const lit = opts.lit && opts.lit.has(o.n.k) && opts.lit.has(c.k);
+      s += `<line x1="${x}" y1="${y}" x2="${cx}" y2="${cy}" stroke="${lit ? "var(--packet)" : "#B8C4CF"}" stroke-width="${lit ? 3.5 : 2}"/>`;
+    });
+  });
+  L.nodes.forEach((o) => {
+    const [x, y] = xy(o);
+    const n = o.n;
+    const lit = opts.lit && opts.lit.has(n.k);
+    const hit = opts.hit === n.k;
+    const fresh = opts.fresh === n.k;
+    let fill = "#fff", stroke = n.act === "DROP" ? "#D49A9C" : "#8FC7AF", sw = 2;
+    if (lit) { fill = "var(--packet-soft)"; stroke = "var(--packet)"; sw = 3; }
+    if (hit) { fill = n.act === "DROP" ? "var(--drop-soft)" : "var(--dijkstra-soft)"; stroke = n.act === "DROP" ? "var(--drop)" : "var(--dijkstra)"; sw = 4; }
+    if (fresh) { fill = "#FFF4DE"; stroke = "#B7791F"; sw = 4; }
+    const title = `<title>${esc(avlNodeLabel(n))} | ${n.act} | ${esc(n.why)}</title>`;
+    if (big) {
+      s += `<g>${title}<rect x="${x - 70}" y="${y - 30}" width="140" height="60" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      s += `<text x="${x}" y="${y - 6}" text-anchor="middle" font-size="15.5" font-family="var(--mono)" font-weight="600" fill="var(--ink)">${esc(n.ip)}</text>`;
+      s += `<text x="${x}" y="${y + 17}" text-anchor="middle" font-size="14" font-family="var(--mono)" fill="#33465A">port ${n.port < 0 ? "*" : n.port} <tspan fill="${n.act === "DROP" ? "var(--drop)" : "var(--dijkstra)"}" font-weight="600">${n.act}</tspan> h=${n.h}</text></g>`;
+    } else {
+      const top = n.ip === "*" ? "*" : "." + n.ip.split(".").slice(2).join(".");
+      s += `<g>${title}<circle cx="${x}" cy="${y}" r="21" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      s += `<text x="${x}" y="${y - 3}" text-anchor="middle" font-size="10" font-family="var(--mono)" fill="#33465A">${esc(top)}</text>`;
+      s += `<text x="${x}" y="${y + 11}" text-anchor="middle" font-size="11.5" font-family="var(--mono)" font-weight="600" fill="var(--ink)">${n.port < 0 ? "*" : n.port}</text></g>`;
+    }
+    if (opts.cur === n.k) {
+      s += big
+        ? `<rect x="${x - 76}" y="${y - 36}" width="152" height="72" rx="13" fill="none" stroke="var(--packet)" stroke-width="2" stroke-dasharray="5 4"/>`
+        : `<circle cx="${x}" cy="${y}" r="26" fill="none" stroke="var(--packet)" stroke-width="2" stroke-dasharray="4 3"/>`;
+    }
+  });
+  svg.innerHTML = s;
+}
+
+function findNode(root, k) {
+  let n = root;
+  while (n) { if (k === n.k) return n; n = k < n.k ? n.l : n.r; }
+  return null;
+}
+
+/* ------------------------------------------------------------ yan paneller */
+function sidePanels(pk, stage, p) {
+  /* stage sırası: queue < fw < trie < route < transit */
+  const rank = { queue: 0, fw: 1, trie: 2, route: 3, transit: 4 }[stage];
+  let html = "";
+
+  /* AVL */
+  const checks = pk.fw.checks;
+  const seq = [];
+  checks.forEach((c, ci) => c.path.forEach((k, j) => seq.push({ k, ci, last: j === c.path.length - 1 })));
+  let shown = rank > 1 ? seq.length : rank === 1 ? Math.floor(clamp01(p / 0.85) * seq.length) : 0;
+  const lit = new Set(seq.slice(0, shown).map((o) => o.k));
+  const cur = shown > 0 && shown <= seq.length && rank === 1 && p < 1 ? seq[shown - 1].k : null;
+  const doneChecks = checks.map((c, ci) => {
+    const lastIdx = seq.findIndex((o) => o.ci === ci && o.last);
+    return lastIdx >= 0 ? shown > lastIdx : shown >= seq.length && rank >= 1;
+  });
+  const allDone = rank > 1 || (rank === 1 && p >= 0.85);
+  const hitCheck = checks.find((c) => c.found);
+  html += `<div class="panel"><h2>Firewall: AVL ağacı <small>${T.firewallSize} kural, yükseklik ${T.firewallHeight}</small></h2>`;
+  html += `<svg id="avl" role="img" aria-label="Firewall AVL ağacı"></svg>`;
+  html += `<ul class="checks">`;
+  checks.forEach((c, ci) => {
+    let res = "";
+    if (doneChecks[ci]) {
+      if (c.found) {
+        const n = findNode(T.firewall, c.key);
+        res = `<span class="res ${n && n.act === "DROP" ? "drop" : "allow"}">${c.path.length} düğüm, ${n ? n.act : "bulundu"}</span>`;
+      } else res = `<span class="res miss">${c.path.length} düğüm, yok</span>`;
+    }
+    html += `<li><span>${ci + 1}. ${esc(c.label)}: <span class="ip">${esc(c.ip)} : ${c.port < 0 ? "*" : c.port}</span></span>${res}</li>`;
+  });
+  html += `</ul>`;
+  html += `</div>`;
+
+  /* Trie */
+  html += `<div class="panel"><h2>Yönlendirme: Binary Trie <small>${T.routes.length} rota</small></h2>`;
+  if (!pk.trie) {
+    html += `<p class="hint">${pk.status === "DROPPED_FIREWALL" ? "Paket firewall'da düştü, Trie aramasına gelmedi." : "Firewall kontrolünden sonra hedef IP burada bit bit aranacak."}</p>`;
+  } else if (rank < 2) {
+    html += `<p class="hint">Firewall kontrolünden sonra <span class="ip">${esc(pk.dst)}</span> burada bit bit aranacak.</p>`;
+  } else {
+    const tr = pk.trie;
+    const litN = rank > 2 ? tr.depth : Math.floor(clamp01(p / 0.8) * tr.depth);
+    const done = rank > 2 || p >= 0.8;
+    const octs = pk.dst.split(".");
+    html += `<div class="bits" aria-label="Hedef IP bitleri">`;
+    for (let o = 0; o < 4; o++) {
+      html += `<div class="octet"><div class="cells">`;
+      for (let b = 0; b < 8; b++) {
+        const i = o * 8 + b;
+        const marked = tr.cand.some((c) => c.len === i + 1) && i < litN;
+        const cls = i < litN ? "lit" : done ? "dead" : "";
+        html += `<div class="cell ${cls} ${marked ? "mark" : ""}">${tr.bits[i]}</div>`;
+      }
+      html += `</div><div class="dec">${esc(octs[o])}</div></div>`;
+    }
+    html += `</div><ul class="cands">`;
+    const seen = tr.cand.filter((c) => c.len <= litN);
+    seen.forEach((c, i) => {
+      const best = done && i === seen.length - 1;
+      html += `<li class="${best ? "best" : ""}">/${c.len} bitte rota: <span class="ip">${esc(c.cidr)}</span> → R${c.router}${best ? " (en uzun eşleşme)" : ""}</li>`;
+    });
+    if (done && !seen.length) html += `<li>Yol üstünde rota düğümü yok: hedef ağ bilinmiyor.</li>`;
+    html += `</ul>`;
+    if (done) html += `<p class="hint">${tr.depth}. bitten sonra ağaçta çocuk yok, arama burada bitti.</p>`;
+  }
+  html += `</div>`;
+
+  /* Kuyruklar */
+  html += `<div class="panel"><h2>QoS kuyrukları</h2>`;
+  html += queueRows(pk.heap, pk.fifo, null);
+  html += `<div class="current"><span class="dot"></span><span>İşlenen: <b>#${pk.id}</b> (${pk.queue === "heap" ? "Min-Heap" : "FIFO"}), <span class="ip">${esc(pk.src)} → ${esc(pk.dst)}:${pk.port}</span>, ${pk.proto}, öncelik ${pk.prio}</span></div>`;
+  html += `</div>`;
+
+  $("side").innerHTML = html;
+  drawAVL($("avl"), T.firewall, {
+    lit, cur,
+    hit: allDone && hitCheck ? hitCheck.key : null
+  });
+}
+
+function queueRows(heap, fifo, freshId) {
+  const box = (arr, cls) => arr.length
+    ? arr.map((q) => `<span class="q ${cls} ${q.id === freshId ? "new" : ""}">#${q.id} p${q.p}</span>`).join("")
+    : `<span class="q empty">boş</span>`;
+  return `<div class="qrow"><div class="ql"><span>Min-Heap (öncelik ≤ 2), dizi düzeni</span><span>${heap.length}</span></div><div class="qbox">${box(heap, "h")}</div></div>` +
+    `<div class="qrow"><div class="ql"><span>FIFO kuyruğu (öncelik 3–4), baştan sona</span><span>${fifo.length}</span></div><div class="qbox">${box(fifo, "")}</div></div>`;
+}
+
+/* ------------------------------------------------------------ senaryo adımları */
+function narrHTML(tag, text) { return `<span class="stage">${tag}</span>${text}`; }
+
+function buildBatch() {
+  const steps = [];
+  const E = T.enqueue;
+  const nHeap = E.filter((e) => e.to === "heap").length;
+  steps.push({
+    dur: 3000,
+    narr: narrHTML("Kuyruğa alma", `CSV'deki ${E.length} paket sırayla geliyor. Önceliği 1–2 olan <b>${nHeap}</b> paket Min-Heap'e, kalan <b>${E.length - nHeap}</b> paket FIFO kuyruğuna giriyor. Önce heap boşaltılır.`),
+    render(p) {
+      const k = Math.min(E.length, Math.max(1, Math.ceil(p * E.length)));
+      const e = E[k - 1];
+      drawMap({});
+      $("side").innerHTML = `<div class="panel"><h2>QoS kuyrukları <small>${k} / ${E.length} paket alındı</small></h2>${queueRows(e.heap, e.fifo, e.id)}` +
+        `<p class="hint">Son gelen: <b>#${e.id}</b>, öncelik ${e.prio} → ${e.to === "heap" ? "Min-Heap (dizide yukarı doğru yer değiştirir)" : "FIFO kuyruğunun sonuna"}.</p></div>`;
+    },
+    chip: null
+  });
+
+  T.packets.forEach((pk, idx) => {
+    const head = `<b>#${pk.id}</b> <span class="ip">${esc(pk.src)} → ${esc(pk.dst)}:${pk.port}</span>`;
+    const base = { pk, idx };
+    steps.push({ ...base, stage: "queue", dur: 1000,
+      narr: narrHTML(pk.queue === "heap" ? "Min-Heap" : "FIFO",
+        `${head} ${pk.queue === "heap" ? "Min-Heap'in kökünden" : "FIFO kuyruğunun başından"} çıktı ve R${pk.from} üzerinden ağa giriyor. Öncelik ${pk.prio}, ${pk.size} bayt.`) });
+
+    const r = pk.fw.rule;
+    const steps1 = pk.fw.checks.reduce((a, c) => a + c.path.length, 0);
+    let fwText;
+    if (pk.status === "DROPPED_FIREWALL") fwText = `AVL ağacında ${steps1} düğüm gezildi ve <b>DROP</b> kuralı bulundu: ${esc(r.why)}. Paket burada düşüyor.`;
+    else if (r) fwText = `AVL ağacında ${steps1} düğüm gezildi; açık <b>ALLOW</b> kuralı var (${esc(r.why)}). Paket geçiyor.`;
+    else fwText = `AVL ağacında ${pk.fw.checks.length} arama, toplam ${steps1} düğüm: engelleyen kural yok. Paket geçiyor.`;
+    steps.push({ ...base, stage: "fw", dur: 650 * pk.fw.checks.length + 700, narr: narrHTML("Firewall · AVL", fwText) });
+
+    if (pk.trie) {
+      const best = pk.trie.cand[pk.trie.cand.length - 1];
+      steps.push({ ...base, stage: "trie", dur: 1700,
+        narr: narrHTML("Trie · LPM", best
+          ? `Hedef IP'nin bitleri Trie'de takip edildi. En uzun eşleşen önek <span class="ip">${esc(best.cidr)}</span>, yani hedef router <b>R${best.router}</b>.`
+          : `Hedef IP'nin bitleri Trie'de takip edildi ama yol üstünde hiçbir rota yok. <span class="ip">${esc(pk.dst)}</span> bilinmeyen bir ağ, paket düşüyor.`) });
+    }
+    if (pk.dijkstra) {
+      const d = pk.dijkstra, b = pk.bfs;
+      const same = b.found && b.path.join() === d.path.join();
+      steps.push({ ...base, stage: "route", dur: 2600,
+        narr: narrHTML("Dijkstra · BFS", `Dijkstra router'ları sırayla kesinleştirdi (yeşil numaralar). En düşük gecikme: <b>${pathTxt(d.path)}</b>, ${ms(d.lat)}, ${d.hops} hop.` +
+          (same ? " BFS de aynı yolu buldu." : ` BFS daha az hop'lu <b>${pathTxt(b.path)}</b> yolunu bulur (${b.hops} hop) ama ${ms(b.lat)} sürer.`)) });
+      if (d.found) {
+        steps.push({ ...base, stage: "transit", dur: Math.min(3000, Math.max(1100, d.lat * 90)),
+          narr: narrHTML("Teslim", `${head} R${pk.to} router'ına ulaştı: ${ms(d.lat)}, ${d.hops} hop.`) });
+      }
+    }
+  });
+
+  const S = T.summary;
+  steps.push({
+    dur: 1200,
+    narr: narrHTML("Özet", `${S.total} paket işlendi: <b>${S.delivered}</b> teslim, <b>${S.dropped}</b> firewall'da düştü, <b>${S.unknown}</b> bilinmeyen ağ${S.noRoute ? `, ${S.noRoute} yolsuz` : ""}. Ortalama gecikme ${ms(S.avgLatency)}.`),
+    render() {
+      drawMap({});
+      $("side").innerHTML = `<div class="panel"><h2>Sonuç</h2><table class="cmp"><tbody>` +
+        `<tr><td>Teslim edilen</td><td class="num">${S.delivered}</td></tr>` +
+        `<tr><td>Firewall drop (AVL)</td><td class="num">${S.dropped}</td></tr>` +
+        `<tr><td>Bilinmeyen ağ (Trie)</td><td class="num">${S.unknown}</td></tr>` +
+        `<tr><td>Yol bulunamadı (graf)</td><td class="num">${S.noRoute}</td></tr>` +
+        `<tr><td>Ortalama gecikme</td><td class="num">${ms(S.avgLatency)}</td></tr></tbody></table>` +
+        `<p class="hint">Aynı sonuçlar programın 5. menüsünde ve <span class="ip">data/simulation_log.csv</span> dosyasında da çıkar.</p></div>`;
+    }
+  });
+
+  steps.forEach((st) => {
+    if (st.render || !st.pk) return;
+    st.render = (p) => renderPacketStage(st, p);
+  });
+  return steps;
+}
+
+function renderPacketStage(st, p) {
+  const pk = st.pk, stage = st.stage;
+  const m = { src: pk.from, dot: POS[pk.from] };
+  if (stage === "fw" && pk.status === "DROPPED_FIREWALL" && p >= 0.85) m.mark = "drop";
+  if (stage === "trie") {
+    if (pk.to !== undefined && p >= 0.8) m.dst = pk.to;
+    if (pk.status === "UNKNOWN_SUBNET" && p >= 0.8) m.mark = "unknown";
+  }
+  if (stage === "route" || stage === "transit") {
+    m.dst = pk.to;
+    const d = pk.dijkstra;
+    if (stage === "route") {
+      m.visit = d.visit;
+      m.visitN = Math.floor(clamp01(p / 0.55) * d.visit.length);
+      m.path = d.path;
+      m.pathP = ease(clamp01((p - 0.55) / 0.3));
+      if (pk.bfs.found && p > 0.85) { m.bfs = pk.bfs.path; m.bfsP = clamp01((p - 0.85) / 0.15); }
+    } else {
+      m.path = d.path; m.pathP = 1;
+      if (pk.bfs.found) m.bfs = pk.bfs.path;
+      m.dot = pointOnPath(d.path, ease(p));
+    }
+  }
+  drawMap(m);
+  sidePanels(pk, stage, p);
+}
+
+function buildReroute() {
+  const R = T.reroute;
+  if (!R) return [];
+  const pk = R.packet;
+  const cut = R.cut;
+  const b = R.before, a = R.after;
+  const head = `<b>#${pk.id}</b> <span class="ip">${esc(pk.src)} → ${esc(pk.dst)}</span>`;
+  const table = (hl) => `<div class="panel"><h2>Bağlantı kopması <small>R${cut[0]}–R${cut[1]}</small></h2>` +
+    `<p class="hint">${head}, hedef <span class="ip">${esc(R.prefix)}</span> → R${R.to}. Ağ ve paket aynı, sadece bir kablo koptu.</p>` +
+    `<table class="cmp"><thead><tr><th></th><th>Yol</th><th>Gecikme</th><th>Hop</th></tr></thead><tbody>` +
+    `<tr class="${hl === 0 ? "hl" : ""}"><td>Dijkstra, önce</td><td>${pathTxt(b.dijkstra.path)}</td><td class="num">${ms(b.dijkstra.lat)}</td><td class="num">${b.dijkstra.hops}</td></tr>` +
+    `<tr class="${hl === 1 ? "hl" : ""}"><td>Dijkstra, sonra</td><td>${a.dijkstra.found ? pathTxt(a.dijkstra.path) : "yol yok"}</td><td class="num">${a.dijkstra.found ? ms(a.dijkstra.lat) : "-"}</td><td class="num">${a.dijkstra.found ? a.dijkstra.hops : "-"}</td></tr>` +
+    `<tr><td>BFS, önce</td><td>${pathTxt(b.bfs.path)}</td><td class="num">${ms(b.bfs.lat)}</td><td class="num">${b.bfs.hops}</td></tr>` +
+    `<tr><td>BFS, sonra</td><td>${a.bfs.found ? pathTxt(a.bfs.path) : "yol yok"}</td><td class="num">${a.bfs.found ? ms(a.bfs.lat) : "-"}</td><td class="num">${a.bfs.found ? a.bfs.hops : "-"}</td></tr>` +
+    `</tbody></table><p class="hint">Kopan hat graf üzerinde <span class="ip">active = 0</span> yapılır; Dijkstra ve BFS bu kenarı atlar.</p></div>`;
+  const cutHasPath = b.dijkstra.path.some((r, i) => i > 0 && ((r === cut[0] && b.dijkstra.path[i - 1] === cut[1]) || (r === cut[1] && b.dijkstra.path[i - 1] === cut[0])));
+  return [
+    { dur: 2600, narr: narrHTML("Önce", `${head}: hat sağlamken Dijkstra <b>${pathTxt(b.dijkstra.path)}</b> yolunu seçiyor, ${ms(b.dijkstra.lat)}.`),
+      render(p) {
+        drawMap({ src: pk.from, dst: R.to, path: b.dijkstra.path, pathP: ease(clamp01(p / 0.4)), dot: pointOnPath(b.dijkstra.path, ease(clamp01((p - 0.4) / 0.6))) });
+        $("side").innerHTML = table(0);
+      } },
+    { dur: 1600, narr: narrHTML("Kopma", `R${cut[0]}–R${cut[1]} bağlantısı koptu.${cutHasPath ? " Paketin az önceki yolu bu hattan geçiyordu." : ""}`),
+      render(p) {
+        drawMap({ src: pk.from, dst: R.to, cut: p > 0.3 ? [cut] : [], path: p > 0.3 ? [] : b.dijkstra.path });
+        $("side").innerHTML = table(-1);
+      } },
+    { dur: 2800, narr: narrHTML("Yeniden hesap", a.dijkstra.found
+        ? `Dijkstra aynı ağda tekrar çalıştı (yeşil numaralar kesinleşme sırası). Yeni yol: <b>${pathTxt(a.dijkstra.path)}</b>, ${ms(a.dijkstra.lat)}, ${a.dijkstra.hops} hop.`
+        : "Dijkstra tekrar çalıştı ama hedefe giden aktif yol kalmadı."),
+      render(p) {
+        drawMap({ src: pk.from, dst: R.to, cut: [cut], visit: a.dijkstra.visit, visitN: Math.floor(clamp01(p / 0.6) * a.dijkstra.visit.length),
+          path: a.dijkstra.path, pathP: ease(clamp01((p - 0.6) / 0.4)) });
+        $("side").innerHTML = table(-1);
+      } },
+    { dur: 2600, narr: narrHTML("Sonra", a.dijkstra.found
+        ? `Paket yeni yoldan ulaştı: ${ms(b.dijkstra.lat)} yerine <b>${ms(a.dijkstra.lat)}</b>. Bir hat gitti, ağ çalışmaya devam ediyor.`
+        : "Paket hedefe ulaşamıyor."),
+      render(p) {
+        drawMap({ src: pk.from, dst: R.to, cut: [cut], path: a.dijkstra.path, pathP: 1,
+          dot: a.dijkstra.found ? pointOnPath(a.dijkstra.path, ease(p)) : POS[pk.from] });
+        $("side").innerHTML = table(1);
+      } }
+  ];
+}
+
+function buildUndo() {
+  const U = T.undo;
+  if (!U) return [];
+  const r = U.rule;
+  const label = `<span class="ip">${esc(r.ip)} : ${r.port}</span> ${r.act}`;
+  const stackHTML = (items) => items.length
+    ? items.map((it) => `<div class="sitem"><b>${it.type}</b><br>${it.text}</div>`).join("")
+    : `<div class="empty">Yığın boş</div>`;
+  const entry = { type: U.afterAdd.top || "UNDO_ADD", text: `${label} (${esc(r.why)})` };
+  const ruleCard = (state) => `<b>Kural:</b> ${label}<br><span class="hint" style="margin:0">${esc(r.why)}</span><p class="hint">${state}</p>`;
+  const set = (tree, opts, meta, stackItems, card, narr) => {
+    drawAVL($("bigtree"), tree, { ...opts, big: true });
+    $("undo-meta").textContent = meta;
+    $("stack").innerHTML = stackHTML(stackItems);
+    $("rulecard").innerHTML = card;
+    $("narr-undo").innerHTML = narr;
+  };
+  return [
+    { dur: 600, narr: narrHTML("Başlangıç", `Firewall kuralları AVL ağacında (IP, port) anahtarına göre sıralı duruyor. ${T.firewallSize} kural, yükseklik ${U.before.height}.`),
+      render() { set(U.before.tree, {}, `${T.firewallSize} kural, yükseklik ${U.before.height}`, [], ruleCard("Henüz eklenmedi."), this.narr); } },
+    { dur: 600 + 500 * U.before.path.length, narr: narrHTML("Ekleme yeri", `Yeni anahtar ağaçta aranıyor: ${U.before.path.length} düğüm gezildi${U.before.exists ? ", anahtar zaten var (güncellenecek)" : ", yaprakta boş yer bulundu"}.`),
+      render(p) {
+        const n = Math.ceil(clamp01(p / 0.9) * U.before.path.length);
+        const litKeys = U.before.path.slice(0, n);
+        set(U.before.tree, { lit: new Set(litKeys), cur: litKeys[litKeys.length - 1] }, `${T.firewallSize} kural, yükseklik ${U.before.height}`, [], ruleCard("Ekleniyor…"), this.narr);
+      } },
+    { dur: 1000, narr: narrHTML("Eklendi", `Kural eklendi; AVL gerekirse rotasyonla dengelendi, yükseklik ${U.afterAdd.height}. Geri alınabilsin diye Stack'e <b>${entry.type}</b> kaydı itildi (push).`),
+      render() { set(U.afterAdd.tree, { fresh: r.key }, `${T.firewallSize + (U.before.exists ? 0 : 1)} kural, yükseklik ${U.afterAdd.height}`, [entry], ruleCard("Ağaçta, sarı ile işaretli."), this.narr); } },
+    { dur: 1000, narr: narrHTML("Geri al", `Undo: Stack'ten son kayıt alındı (pop), kural silindi. Ağaç ilk haline döndü, yükseklik ${U.afterUndo.height}. Stack LIFO olduğu için hep en son işlem geri alınır.`),
+      render() { set(U.afterUndo.tree, {}, `${T.firewallSize} kural, yükseklik ${U.afterUndo.height}`, [], ruleCard("Geri alındı."), this.narr); } }
+  ];
+}
+
+function renderBench() {
+  const B = T.bench;
+  const el = $("bench");
+  if (!B) { el.innerHTML = `<h2>Performans</h2><p class="hint">Bu kayıtta benchmark ölçümü yok.</p>`; return; }
+  const rows = [
+    ["AVL firewall sorgusu", "O(log n), her paket için", B.avl, ""],
+    ["Trie en uzun önek eşleşmesi", "O(32), IP başına sabit", B.trie, ""],
+    ["Binary search", "O(log n), ×" + nf.format(B.n), B.binsearch, ""],
+    ["QuickSort (median-of-3)", "O(n log n) ortalama", B.quicksort, "sort"],
+    ["MergeSort (kararlı)", "O(n log n) her durumda", B.mergesort, "sort"]
+  ];
+  const max = Math.max(...rows.map((r) => r[2]));
+  el.innerHTML = `<h2>${nf.format(B.n)} paketle ölçüm <small>süre, milisaniye (az olan iyi)</small></h2>` +
+    `<div class="bars">` + rows.map((r) =>
+      `<div class="bl">${r[0]}<small>${r[1]}</small></div><div class="track"><div class="fill ${r[3]}" style="transform:scaleX(0)" data-w="${r[2] / max}"></div></div><div class="bv">${nf4.format(r[2])} ms</div>`
+    ).join("") + `</div>` +
+    `<p class="note">Ölçüm, <span class="ip">trace.js</span> üretilirken bu bilgisayarda C programının içinde yapıldı (programın 9. menüsüyle aynı test). Sayılar makineye göre değişir; oranlar aynı kalır: arama yapıları (AVL, Trie, binary search) 10.000 sorguyu 1–2 ms civarında bitirirken sıralama algoritmaları daha pahalı.</p>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.querySelectorAll(".fill").forEach((f) => { f.style.transform = `scaleX(${f.dataset.w})`; });
+  }));
+}
+
+/* ------------------------------------------------------------ oynatıcı */
+const SCEN = {
+  "toplu": { view: "view-sim", steps: buildBatch(), narrEl: "narr" },
+  "kopma": { view: "view-sim", steps: buildReroute(), narrEl: "narr" },
+  "geri-al": { view: "view-undo", steps: buildUndo(), narrEl: null },
+  "performans": { view: "view-bench", steps: null }
+};
+
+let cur = "toplu", idx = 0, playing = false, raf = 0, holdTimer = 0;
+const speed = () => parseFloat($("speed").value) || 1;
+
+function stopAnim() { cancelAnimationFrame(raf); clearTimeout(holdTimer); }
+
+function showStep(i, animate) {
+  const sc = SCEN[cur];
+  stopAnim();
+  idx = Math.max(0, Math.min(sc.steps.length - 1, i));
+  const st = sc.steps[idx];
+  if (sc.narrEl) $(sc.narrEl).innerHTML = st.narr;
+  updateControls();
+  if (!animate || reduceMotion) {
+    st.render(1);
+    if (playing) scheduleNext();
+    return;
+  }
+  const dur = st.dur / speed();
+  const t0 = performance.now();
+  const tick = (now) => {
+    const p = clamp01((now - t0) / dur);
+    st.render(p);
+    if (p < 1) raf = requestAnimationFrame(tick);
+    else if (playing) scheduleNext();
+  };
+  raf = requestAnimationFrame(tick);
+}
+
+function scheduleNext() {
+  const sc = SCEN[cur];
+  if (idx >= sc.steps.length - 1) { setPlaying(false); return; }
+  holdTimer = setTimeout(() => showStep(idx + 1, true), 900 / speed());
+}
+
+function setPlaying(on) {
+  playing = on;
+  $("play-tx").textContent = on ? "Duraklat" : (SCEN[cur].steps && idx >= SCEN[cur].steps.length - 1 ? "Baştan" : "Oynat");
+  $("play-ic").innerHTML = on ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+}
+
+function togglePlay() {
+  const sc = SCEN[cur];
+  if (!sc.steps) return;
+  if (playing) { setPlaying(false); stopAnim(); SCEN[cur].steps[idx].render(1); return; }
+  setPlaying(true);
+  if (idx >= sc.steps.length - 1) showStep(0, true);
+  else showStep(idx + 1, true);
+}
+
+function updateControls() {
+  const sc = SCEN[cur];
+  const has = !!sc.steps;
+  ["prev", "play", "next", "speed"].forEach((id) => { $(id).disabled = !has; });
+  $("stepinfo").textContent = has ? `Adım ${idx + 1} / ${sc.steps.length}` : "";
+  if (has) {
+    $("prev").disabled = idx === 0;
+    $("next").disabled = idx >= sc.steps.length - 1;
+    if (!playing) setPlaying(false);
+  }
+  renderChips();
+}
+
+function renderChips() {
+  const box = $("chips");
+  if (cur !== "toplu") { box.innerHTML = ""; return; }
+  const st = SCEN.toplu.steps[idx];
+  const curPk = st.pk ? st.idx : (idx === 0 ? -1 : T.packets.length);
+  box.innerHTML = T.packets.map((pk, i) => {
+    let cls = pk.queue === "heap" ? "h" : "";
+    if (i < curPk || (i === curPk && st.stage === "transit")) cls += pk.status === "DELIVERED" ? " ok" : pk.status === "DROPPED_FIREWALL" ? " drop" : " unk";
+    if (i === curPk) cls += " cur";
+    return `<button class="chip ${cls}" data-i="${i}" title="#${pk.id}: ${pk.src} → ${pk.dst}:${pk.port}">#${pk.id}</button>`;
+  }).join("");
+}
+
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip");
+  if (!b) return;
+  const i = +b.dataset.i;
+  const steps = SCEN.toplu.steps;
+  const at = steps.findIndex((s) => s.pk && s.idx === i);
+  if (at >= 0) { setPlaying(false); showStep(at, true); }
+});
+
+function switchTab(name, push) {
+  if (!SCEN[name]) name = "toplu";
+  setPlaying(false);
+  stopAnim();
+  cur = name;
+  document.querySelectorAll('[role="tab"]').forEach((t) => t.setAttribute("aria-selected", String(t.id === "tab-" + name)));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === SCEN[name].view));
+  if (push && location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  if (SCEN[name].steps) {
+    if (!SCEN[name].steps.length) {
+      $(SCEN[name].narrEl || "narr-undo").textContent = "Bu senaryo kayıtta yok.";
+      updateControls();
+      return;
+    }
+    showStep(0, true);
+  } else {
+    renderBench();
+    updateControls();
+  }
+}
+
+document.querySelectorAll('[role="tab"]').forEach((t) => t.addEventListener("click", () => switchTab(t.id.slice(4), true)));
+$("prev").addEventListener("click", () => { setPlaying(false); showStep(idx - 1, false); });
+$("next").addEventListener("click", () => { setPlaying(false); showStep(idx + 1, true); });
+$("play").addEventListener("click", togglePlay);
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("select") || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); $("next").click(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); $("prev").click(); }
+});
+window.addEventListener("hashchange", () => switchTab(location.hash.slice(1), false));
+
+switchTab(location.hash.slice(1) || "toplu", false);
+})();
+</script>
+</body>
+</html>

@@ -156,6 +156,7 @@ int graph_dijkstra(const Graph *g, int src, int dst, RouteResult *out) {
             continue;
         }
         visited[u] = 1;
+        out->visit_order[out->visit_count++] = u;
 
         if (u == dst) {
             break;
@@ -225,6 +226,7 @@ int graph_bfs(const Graph *g, int src, int dst, RouteResult *out) {
     while (!iqueue_is_empty(&q)) {
         int u = -1;
         iqueue_dequeue(&q, &u);
+        out->visit_order[out->visit_count++] = u;
         if (u == dst) {
             reached = 1;
             break;

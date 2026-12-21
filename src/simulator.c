@@ -325,9 +325,9 @@ static uint32_t lcg_next(uint32_t *state) {
     return *state;
 }
 
-void sim_run_benchmark(const SimContext *ctx, int n_packets) {
-    if (!ctx || n_packets <= 0) {
-        return;
+int sim_measure_benchmark(const SimContext *ctx, int n_packets, BenchResult *out) {
+    if (!ctx || n_packets <= 0 || !out) {
+        return 0;
     }
 
     PacketLog *arr_qs = (PacketLog *)calloc((size_t)n_packets, sizeof(PacketLog));
@@ -337,8 +337,7 @@ void sim_run_benchmark(const SimContext *ctx, int n_packets) {
         free(arr_qs);
         free(arr_ms);
         free(test_ips);
-        printf("Bellek yetersiz!\n");
-        return;
+        return 0;
     }
 
     uint32_t rng = 42u;
@@ -390,18 +389,37 @@ void sim_run_benchmark(const SimContext *ctx, int n_packets) {
     }
     double bs_ms = get_time_ms() - t0;
 
-    printf("\n=== Performans Benchmark (%d Paket) ===\n", n_packets);
-    printf("  %-32s | %-10s | %s\n", "Islem", "Sure (ms)", "Sonuc");
-    printf("  ---------------------------------+------------+----------------\n");
-    printf("  %-32s | %10.4f | %d eslesme\n", "AVL Firewall Sorgulama", avl_ms, fw_hits);
-    printf("  %-32s | %10.4f | %d rota bulundu\n", "Trie Longest Prefix Match", trie_ms, trie_hits);
-    printf("  %-32s | %10.4f | Gecikme sirali\n", "QuickSort (Median-of-3)", qs_ms);
-    printf("  %-32s | %10.4f | Gecikme sirali\n", "MergeSort (Stable)", ms_ms);
-    printf("  %-32s | %10.4f | %d ID bulundu\n", "Binary Search (xN)", bs_ms, bs_hits);
+    out->n_packets = n_packets;
+    out->avl_ms = avl_ms;
+    out->trie_ms = trie_ms;
+    out->quicksort_ms = qs_ms;
+    out->mergesort_ms = ms_ms;
+    out->binsearch_ms = bs_ms;
+    out->fw_hits = fw_hits;
+    out->trie_hits = trie_hits;
+    out->bs_hits = bs_hits;
 
     free(arr_qs);
     free(arr_ms);
     free(test_ips);
+    return 1;
+}
+
+void sim_run_benchmark(const SimContext *ctx, int n_packets) {
+    BenchResult r;
+    if (!sim_measure_benchmark(ctx, n_packets, &r)) {
+        printf("Bellek yetersiz!\n");
+        return;
+    }
+
+    printf("\n=== Performans Benchmark (%d Paket) ===\n", r.n_packets);
+    printf("  %-32s | %-10s | %s\n", "Islem", "Sure (ms)", "Sonuc");
+    printf("  ---------------------------------+------------+----------------\n");
+    printf("  %-32s | %10.4f | %d eslesme\n", "AVL Firewall Sorgulama", r.avl_ms, r.fw_hits);
+    printf("  %-32s | %10.4f | %d rota bulundu\n", "Trie Longest Prefix Match", r.trie_ms, r.trie_hits);
+    printf("  %-32s | %10.4f | Gecikme sirali\n", "QuickSort (Median-of-3)", r.quicksort_ms);
+    printf("  %-32s | %10.4f | Gecikme sirali\n", "MergeSort (Stable)", r.mergesort_ms);
+    printf("  %-32s | %10.4f | %d ID bulundu\n", "Binary Search (xN)", r.binsearch_ms, r.bs_hits);
 }
 
 void sim_print_complexity_table(void) {
