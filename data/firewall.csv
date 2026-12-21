@@ -1,0 +1,9 @@
+ip,port,action,reason
+0.0.0.0,23,DROP,Telnet portu tum IP'ler icin engelli
+185.220.101.4,-1,DROP,Bilinen zararli Tor cikis IP
+45.155.205.99,-1,DROP,Brute-force saldirgan IP
+192.168.1.99,22,DROP,Yetkisiz SSH erisim denemesi
+10.0.99.10,3389,DROP,Dis agdan RDP engeli
+172.16.8.12,-1,DROP,Karantina altindaki istemci
+192.168.1.10,443,ALLOW,Guvenli HTTPS istemcisi
+10.0.5.5,80,ALLOW,Ic ag web servisi

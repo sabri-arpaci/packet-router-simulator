@@ -1,0 +1,11 @@
+id,name,region
+0,Core-Istanbul,Marmara
+1,Dist-Kadikoy,Marmara
+2,Dist-Ankara,IcAnadolu
+3,Core-Bursa,Marmara
+4,Dist-Izmir,Ege
+5,Dist-Antalya,Akdeniz
+6,Edge-Eskisehir,IcAnadolu
+7,Dist-Konya,IcAnadolu
+8,Edge-Adana,Akdeniz
+9,Edge-Gaziantep,Guneydogu
