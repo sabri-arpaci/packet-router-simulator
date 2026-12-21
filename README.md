@@ -2,6 +2,8 @@
 
 Veri Yapıları ve Algoritmalar dersi final projesi (C11).
 
+📝 Projeyi anlatan Medium yazısı: [Bir Ağ Paketinin Yolculuğu: C ile Router ve Firewall Simülatörü](https://medium.com/p/5d662187f7c9)
+
 ## Proje Amacı
 Bir ağ topolojisi üzerinde gelen veri paketlerinin güvenlik duvarından (Firewall) geçirilmesini, QoS önceliklerine göre kuyruklanmasını, hedef alt ağın bulunmasını, en düşük gecikmeli ve en az atlamalı rotanın hesaplanmasını ve trafik loglarının analiz edilmesini simüle eder.
 
